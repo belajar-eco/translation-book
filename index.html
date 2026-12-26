@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Translation for Academic and Non-Academic Purposes</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#2b3038;color:#eee;font:14px system-ui,sans-serif}
+#app{display:flex;flex-direction:column;height:100%}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
+#wrap{flex:none}#book{margin:0 auto}
+.page{background:#fff;overflow:hidden}.page img{width:100%;height:100%;display:block}
+#bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:6px;background:#1d2127}
+button,select,input,a.btn{font:inherit;color:#eee;background:#3a414c;border:0;border-radius:5px;padding:6px 10px;text-decoration:none;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #8ab4f8}
+input{width:5.6em;text-align:center;cursor:text}#toc{max-width:11em}
+#zoom{position:fixed;inset:0;background:#000e;display:none;flex-direction:column;z-index:100}
+#zoom.on{display:flex}#zbar{display:flex;gap:6px;justify-content:center;padding:6px}
+#zview{flex:1;overflow:auto;text-align:center;white-space:nowrap}#zview img{vertical-align:top;margin:0 2px}
+@media(max-width:520px){button,select,input,a.btn{padding:6px 7px;font-size:13px}#play-speed{display:none}}
+</style></head><body>
+<div id="app">
+ <main id="stage"><div id="wrap"><div id="book"></div></div></main>
+ <nav id="bar" aria-label="Book controls">
+  <select id="toc" aria-label="Contents"><option value="">Contents</option></select>
+  <button id="prev" aria-label="Previous page">&#9664;</button>
+  <label>Page <input id="num" aria-label="Page number (printed)"></label><span>/ 132</span>
+  <button id="next" aria-label="Next page">&#9654;</button>
+  <button id="play">Play</button>
+  <select id="play-speed" aria-label="Autoplay speed"><option value="6">6 s</option><option value="12" selected>12 s</option><option value="25">25 s</option></select>
+  <button id="zin">Zoom</button>
+  <button id="full">Full screen</button>
+  <a class="btn" href="" id="tab" target="_blank" rel="noopener">New tab</a>
+ </nav>
+</div>
+<div id="zoom" role="dialog" aria-label="Zoomed page">
+ <div id="zbar"><button id="zm">&minus;</button><button id="zp">+</button><button id="zx">Close</button></div>
+ <div id="zview"></div>
+</div>
+<script src="page-flip.browser.js"></script><script src="text.js"></script>
+<script>
+const N=PAGE_TEXT.length, RATIO=481.92/680.4, $=id=>document.getElementById(id);
+const src=i=>'pages/'+String(i+1).padStart(3,'0')+'.webp';
+const ROMAN=['i','ii','iii','iv','v','vi','vii','viii','ix','x','xi','xii'];
+const label=i=>i==0?'Cover':i==1?'Title':i<14?ROMAN[i-2]:String(i-13);
+const TOC=[['Cover',1],['Table of Contents',3],['A Note on This Book',13],['How to Use This Book',14],
+['Part I: Foundations',15],['1 Contrastive Grammar',17],['2 Lexis and Collocation',29],['3 Cohesion and Coherence',37],
+['Part II: Academic Texts',43],['4 Academic Discourse',45],['5 Articles and Theses',53],['6 Non-Specialist Audiences',61],['7 Textbooks and Materials',69],
+['Part III: Non-Academic Texts',77],['8 Text Types',79],['9 Scientific and Technical',85],['10 Business, Legal, Institutional',91],['11 Media, Tourism, Public Info',99],
+['Part IV: Quality and Error Analysis',107],['12 Evaluating Translations',109],['13 Error Analysis',117],['14 Looking Forward',123],
+['Bibliography',131],['Appendix A: Glossary',135],['Appendix B: Self-Study Guide',140]];
+TOC.forEach(([t,p])=>$('toc').add(new Option(t,p-1)));
+const imgs=[], pages=[];
+for(let i=0;i<N;i++){
+ const d=document.createElement('div');d.className='page';if(i==0)d.dataset.density='hard';
+ const im=new Image();im.alt='Page '+label(i)+'. '+PAGE_TEXT[i];im.draggable=false;d.appendChild(im);
+ $('book').appendChild(d);pages.push(d);imgs.push(im);
+}
+function load(i){for(let k=Math.max(0,i-4);k<Math.min(N,i+8);k++)if(!imgs[k].getAttribute('src'))imgs[k].src=src(k);}
+let flip;
+function fit(){
+ const W=$('stage').clientWidth-16,H=$('stage').clientHeight-16;
+ let w=Math.min(W,H*RATIO*2,1500);
+ if(w<500)w=Math.min(W,H*RATIO,499);
+ $('wrap').style.width=Math.floor(w)+'px';
+ if(flip)flip.update();
+}
+fit();load(0);
+flip=new St.PageFlip($('book'),{width:482,height:680,size:'stretch',minWidth:250,maxWidth:750,minHeight:100,maxHeight:1060,
+ showCover:true,usePortrait:true,autoSize:true,maxShadowOpacity:.4,flippingTime:700,mobileScrollSupport:false});
+flip.loadFromHTML(pages);
+let cur=0;
+function show(i){cur=i;load(i);const two=flip.getOrientation()=='landscape'&&i>0&&i+1<N;
+ if(document.activeElement!==$('num'))$('num').value=two?label(i)+'\u2013'+label(i+1):label(i);}
+flip.on('flip',e=>show(e.data));
+flip.on('changeOrientation',()=>show(flip.getCurrentPageIndex()));
+show(0);
+function go(i){i=Math.max(0,Math.min(N-1,i));load(i);flip.turnToPage(i);show(flip.getCurrentPageIndex());}
+let timer=null;
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play';}
+const atEnd=()=>flip.getCurrentPageIndex()>=N-(flip.getOrientation()=='landscape'?2:1);
+$('play').onclick=()=>{
+ if(timer)return stop();
+ if(atEnd())go(0);
+ $('play').textContent='Pause';
+ timer=setInterval(()=>atEnd()?stop():flip.flipNext(),1000*$('play-speed').value);
+};
+$('play-speed').onchange=()=>{if(timer){stop();$('play').click();}};
+$('prev').onclick=()=>{stop();flip.flipPrev();};
+$('next').onclick=()=>{stop();flip.flipNext();};
+$('book').addEventListener('pointerdown',stop);
+$('toc').onchange=e=>{if(e.target.value!==''){stop();go(+e.target.value);e.target.value='';}};
+$('num').onchange=e=>{
+ const v=e.target.value.trim().toLowerCase();
+ for(let i=0;i<N;i++)if(label(i).toLowerCase()==v){stop();e.target.blur();go(i);return;}
+ show(cur);
+};
+let z=1;
+function zsize(){[...$('zview').children].forEach(im=>im.style.width=Math.round(Math.min(700,innerWidth-8)*z)+'px');}
+$('zin').onclick=()=>{
+ stop();$('zview').innerHTML='';
+ const i=flip.getCurrentPageIndex(),two=flip.getOrientation()=='landscape'&&i>0&&i+1<N;
+ (two?[i,i+1]:[i]).forEach(k=>{const im=new Image();im.src=src(k);im.alt=imgs[k].alt;$('zview').appendChild(im);});
+ z=1;zsize();$('zoom').classList.add('on');$('zx').focus();
+};
+$('zp').onclick=()=>{z=Math.min(3,z+.25);zsize();};
+$('zm').onclick=()=>{z=Math.max(.5,z-.25);zsize();};
+$('zx').onclick=()=>$('zoom').classList.remove('on');
+if(!document.fullscreenEnabled)$('full').hidden=true;
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+$('tab').href=location.href;
+addEventListener('keydown',e=>{
+ if($('zoom').classList.contains('on')){if(e.key=='Escape')$('zx').click();return;}
+ if(/INPUT|SELECT/.test(e.target.tagName))return;
+ if(e.key=='ArrowRight')$('next').click();
+ if(e.key=='ArrowLeft')$('prev').click();
+});
+addEventListener('resize',fit);
+</script></body></html>
